@@ -659,6 +659,83 @@ class ConversionApiTest extends BaseTest
         $this->assertTrue(file_exists($result->getFile()), "File not exists after conversion to pdf with partial metadata");
     }
 
+    /**
+     * Test case for conversion storage to storage: the result must land at the requested storage path.
+     *
+     * The output path is passed as a user would (no leading '/'). The check is made on the
+     * requested path itself, not on the path reported back by the API.
+     */
+    public function testConvertStorageToStorageResultAtRequestedPath() {
+
+        $name = "test1.html";
+        $file = new SplFileObject(self::$testFolder . $name);
+        $folder = self::$api_html->config['remoteFolder'] . '/RequestedPath';
+        $storage_name = null;
+        $src = $folder . "/" . $name;
+
+        $response = self::$api_stor->uploadFile($folder, $file, $storage_name);
+        $this->assertTrue(count($response->getUploaded()) == 1);
+        $this->assertTrue(count($response->getErrors()) == 0);
+
+        // Unique name so a result left by a previous run can not make the test pass
+        $dst = $folder . '/StorToStorRequested_' . uniqid() . '.pdf';
+
+        //Request to server Api
+        $result = self::$api_html->convertStorageToStorage($src, $dst, null);
+
+        $this->assertTrue($result->getCode() == 200, "Error code after conversion from html format");
+        $this->assertTrue($result->getStatus() == 'completed', "Error status after conversion from html format");
+
+        $res = self::$api_stor->objectExists($dst);
+        $this->assertTrue($res->getExists(),
+            "Result not found at the requested storage path '" . $dst . "', API reported '" . $result->getFile() . "'");
+        $this->assertFalse($res->getIsFolder(), "Requested storage path '" . $dst . "' is a folder");
+    }
+
+    /**
+     * Test case for a multi-page image conversion local to local: the result must be '<output file>.zip'.
+     *
+     * @param string $out_format Resulting image format. (required)
+     *
+     * @dataProvider providerConversionMultiPageImage
+     */
+    public function testConvertLocalToLocalMultiPageImageToZip(string $out_format) {
+
+        $src = self::$testFolder . "html_file_long.html";
+        $dst = self::$testResult . "testfile." . $out_format;
+
+        $options = [
+            'width' => 1000,
+            'height' => 300,
+            'left_margin' => 10,
+            'right_margin' => 10,
+            'top_margin' => 10,
+            'bottom_margin' => 10
+        ];
+
+        //Request to server Api
+        $result = self::$api_html->convertLocalToLocal($src, $dst, $options);
+
+        $this->assertTrue($result->getCode() == 200, "Error code after multi-page conversion to " . $out_format);
+        $this->assertTrue($result->getStatus() == 'completed', "Error status after multi-page conversion to " . $out_format);
+        $this->assertTrue(file_exists($result->getFile()), "File not exists after multi-page conversion to " . $out_format);
+        $this->assertTrue(filesize($result->getFile()) > 0, "Empty result after multi-page conversion to " . $out_format);
+
+        $expected = "testfile." . $out_format . ".zip";
+        $this->assertTrue(stripos(basename($result->getFile()), $expected) !== false,
+            "Result file name '" . basename($result->getFile()) . "' does not contain '" . $expected . "'");
+    }
+
+    public function providerConversionMultiPageImage(): array
+    {
+        return [
+            ['png'],
+            ['jpeg'],
+            ['bmp'],
+            ['gif']
+        ];
+    }
+
 
     public function providerConversion(): array
     {

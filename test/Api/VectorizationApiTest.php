@@ -242,5 +242,36 @@ class VectorizationApiTest extends \Client\Invoker\Api\BaseTest
         }
     }
 
+    /**
+     * Vectorization storage to storage: the result must land at the requested storage path.
+     *
+     * The output path is passed as a user would (no leading '/'). The check is made on the
+     * requested path itself, not on the path reported back by the API.
+     */
+    public function testVectorizationStorageToStorageResultAtRequestedPath() {
+
+        $file = new SplFileObject(self::$testFolder . "car.png");
+        $folder = self::$api_html->config['remoteFolder'] . '/RequestedPath';
+        $storage_name = null;
+        $src = $folder . "/" . "car.png";
+        $storage = null;
+
+        $response = self::$api_stor->uploadFile($folder, $file, $storage_name);
+        $this->assertTrue(count($response->getUploaded()) == 1);
+        $this->assertTrue(count($response->getErrors()) == 0);
+
+        // Unique name so a result left by a previous run can not make the test pass
+        $dst = $folder . '/VectorizeStorToStorRequested_' . uniqid() . '.svg';
+
+        $result = self::$api_html->vectorizeStorageToStorage($src, $dst, $storage);
+
+        $this->assertTrue($result->getCode() == 200, "Error code after vectorization to SVG format");
+        $this->assertTrue($result->getStatus() == 'completed', "Error status after vectorization to SVG format");
+
+        $res = self::$api_stor->objectExists($dst);
+        $this->assertTrue($res->getExists(),
+            "Result not found at the requested storage path '" . $dst . "', API reported '" . $result->getFile() . "'");
+        $this->assertFalse($res->getIsFolder(), "Requested storage path '" . $dst . "' is a folder");
+    }
 
 }
