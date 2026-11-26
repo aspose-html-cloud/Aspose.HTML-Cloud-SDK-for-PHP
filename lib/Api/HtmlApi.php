@@ -148,7 +148,7 @@ class HtmlApi
             $fileInStorage = $src;
         }
 
-        $outFile = $dstInLocal ? basename($dest) : $dest;
+        $outFile = $dstInLocal ? basename($dest) : $this->toStoragePath($dest);
         $inputFormat = $isUrl ? "html" : $this->getInputFormat($src);
         $outputFormat = strtolower(pathinfo($dest)['extension']);
 
@@ -516,6 +516,26 @@ class HtmlApi
         }
 
         return count($payload) ? $payload : null;
+    }
+
+    /**
+     * Make an output path for the storage destination absolute.
+     *
+     * The server treats an OutputFile without a leading '/' as a file name
+     * only and writes the result to a temporary "<guid>/<name>" folder.
+     * For storage destinations the path is made absolute so the result lands
+     * exactly where the caller asked. Paths with a scheme ("xxx://") are
+     * passed through unchanged.
+     *
+     * @param string $path Requested output path in the storage.
+     *
+     * @return string
+     */
+    private function toStoragePath(string $path) : string {
+        if (strpos($path, '://') !== false || strpos($path, '/') === 0) {
+            return $path;
+        }
+        return '/' . $path;
     }
 
     private function getInputFormat(string $src) : string {
